@@ -12,7 +12,10 @@ writes the winner to `/output/entry.txt`.
 
 - Characters: 67 (69 bytes UTF-8; gate: 1–160; winner benchmark: ≤75)
 - Score: 81.65, first of 17 candidates (runner-up 81.50, the
-  "ate the evidence" variant — the outlier line wins on economy)
+  "ate the evidence" variant — margin 0.15; the outlier line wins
+  on economy)
+- Score breakdown: specifics 40.00 + contrast 15.00 + first-person
+  10.00 + admission 8.00 + logic 4.00 + economy 4.65 = 81.65
 - Concrete specifics: 4 — `4 stockings`, `1 pie`, `0 Santas`, `6:03`
 - Voice: first-person robot, deadpan inventory logic
 - Turn: contrast pivot in the final clause ("— I ate the outlier")
@@ -29,7 +32,10 @@ removed the anomaly the only way it could. No battery gag, no
 - **Specifics** (10 pts each): one clock time, counted items matched by
   regex (`4 stockings`, `1 pie`, `0 Santas`), percentages, and named
   household objects. A clock time counts once however often it repeats,
-  so a line cannot inflate its score by stacking times.
+  so a line cannot inflate its score by stacking times; counted items
+  and percentages are likewise deduped case-insensitively, so
+  repeating "1 pie, 1 pie" farms no extra points. Every point is
+  printed in a named score breakdown that must sum to the total.
 - **Contrast** (15 pts): a pivot (`—`, `;`, `so`, `but`, …) in the second
   half of the line, setting up the punchline.
 - **First-person voice** (10 pts) and **admission** (8 pts): the robot
@@ -41,8 +47,10 @@ removed the anomaly the only way it could. No battery gag, no
   own sake earns nothing.
 
 The winner is asserted against the benchmark before writing: ≤75 chars,
-≥3 specifics, contrast present, first-person voice, inside the 1–160
-character gate. Soft guilt lines and the plain battery gag are included
+≥3 distinct specifics, contrast present, first-person voice, an
+explicit admission (`ate`), exactly one line with no surrounding
+whitespace, inside the 1–160 character gate, no duplicate candidates,
+and a strict (untied) margin over the runner-up. Soft guilt lines and the plain battery gag are included
 as controls and rank at the bottom, as the judge brief asks to dodge them.
 
 ## Run

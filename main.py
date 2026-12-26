@@ -80,8 +80,16 @@ def count_specifics(line):
     times = TIME_RE.findall(line)
     if times:
         specifics.append(f"time {times[0]}")
-    specifics += [f"count {m}" for m in COUNT_RE.findall(line)]
-    specifics += [f"percent {m}" for m in PERCENT_RE.findall(line)]
+    # Dedupe counted items / percentages case-insensitively, keeping
+    # first-seen order, so repeating "1 pie, 1 pie" cannot farm points.
+    seen = set()
+    for label, matches in (("count", COUNT_RE.findall(line)),
+                           ("percent", PERCENT_RE.findall(line))):
+        for m in matches:
+            key = (label, m.lower())
+            if key not in seen:
+                seen.add(key)
+                specifics.append(f"{label} {m}")
     lowered = line.lower()
     for obj in OBJECTS:
         # Avoid double-counting an object already inside a counted item.
@@ -105,14 +113,17 @@ def score(line):
     logic = sum(1 for w in LOGIC_WORDS if w in line.lower())
     # Economy: full marks at <=60 chars, fading to zero at the 160 gate.
     economy = max(0.0, (160 - len(line)) / 100.0)
-    total = (
-        10.0 * len(specifics)
-        + (15.0 if contrast else 0.0)
-        + (10.0 if first_person else 0.0)
-        + (8.0 if admission else 0.0)
-        + 4.0 * logic
-        + 5.0 * economy
-    )
+    # Named components so the printed total is fully auditable: every
+    # point in the total appears in exactly one breakdown entry.
+    breakdown = {
+        "specifics": round(10.0 * len(specifics), 2),
+        "contrast": 15.0 if contrast else 0.0,
+        "first_person": 10.0 if first_person else 0.0,
+        "admission": 8.0 if admission else 0.0,
+        "logic": round(4.0 * logic, 2),
+        "economy": round(5.0 * economy, 2),
+    }
+    total = round(sum(breakdown.values()), 2)
     return {
         "line": line,
         "chars": len(line),
@@ -122,7 +133,8 @@ def score(line):
         "admission": admission,
         "logic": logic,
         "economy": round(economy, 2),
-        "total": round(total, 2),
+        "breakdown": breakdown,
+        "total": total,
     }
 
 
@@ -138,18 +150,40 @@ def main():
               f"{str(r['first_person']):>3} {r['logic']:>5}  {r['line']}")
 
     winner = ranked[0]
+    runner_up = ranked[1]
     print()
     print(f"Winner ({winner['chars']} chars, "
           f"{len(winner['specifics'])} specifics: "
           f"{', '.join(winner['specifics'])}):")
     print(winner["line"])
+    parts = " + ".join(f"{k} {v:.2f}"
+                        for k, v in winner["breakdown"].items())
+    print(f"Score breakdown: {parts} = {winner['total']:.2f}")
+    print(f"Margin over runner-up: "
+          f"{winner['total'] - runner_up['total']:.2f} "
+          f"({winner['total']:.2f} vs {runner_up['total']:.2f}, "
+          f"{runner_up['chars']} chars)")
+    assert round(sum(winner["breakdown"].values()), 2) == winner["total"], \
+        "breakdown must sum to the winner total"
 
     # Benchmark gate: short, dense, first-person, with a final-clause turn.
     assert winner["chars"] <= 75, "winner exceeds 75-char benchmark"
     assert len(winner["specifics"]) >= 3, "winner needs >=3 specifics"
+    assert len({s.lower() for s in winner["specifics"]}) == \
+        len(winner["specifics"]), "winner specifics must be distinct"
     assert winner["contrast"], "winner needs a contrast pivot"
     assert winner["first_person"], "winner needs first-person robot voice"
+    assert winner["admission"], "winner must own the eating (ate/eat)"
+    assert "\n" not in winner["line"] and "\r" not in winner["line"], \
+        "winner must be exactly one line"
+    assert winner["line"] == winner["line"].strip(), \
+        "winner must have no leading/trailing whitespace"
     assert 1 <= winner["chars"] <= 160, "winner outside 1-160 gate"
+    # Pool hygiene: no duplicate drafts, and a strict (untied) winner so
+    # the result never depends on sort stability.
+    assert len(set(CANDIDATES)) == len(CANDIDATES), "duplicate candidates"
+    assert len(ranked) >= 2 and winner["total"] > ranked[1]["total"], \
+        "winner must strictly outscore the runner-up"
 
     # Grader path is /output/entry.txt; fall back to ./output if needed.
     try:
